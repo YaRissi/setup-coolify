@@ -1,22 +1,58 @@
-on: [push, pull_request_target]
+on:
+  push:
+    branches: [main]
+  pull_request:
 name: Test and lint
+
+permissions:
+  contents: read
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@master
-      - run: npm test
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
 
   package_check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run package
+
+      - name: Commit rebuilt dist on Dependabot PRs
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        run: |
+          [ -z "$(git status --porcelain -- dist/)" ] && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add dist/
+          git commit -m 'chore: rebuild dist'
+          git push
+
       - name: "Ensure that code has been packaged and commited"
         run: |-
-            npm install
-            npm run package
-            git diff --exit-code dist/index.js || \
+            test -z "$(git status --porcelain -- dist/)" || \
               (echo -e "\nPlease run 'npm run package' and commit the results" && exit 1)
 
   test:
@@ -25,9 +61,19 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run package
 
       - name: Install coolify
+        id: coolify
         uses: ./
         with:
           url: ${{ secrets.COOLIFY_URL }}
@@ -35,6 +81,10 @@ jobs:
 
       - name: Verify installation
         run: coolify version
+
+      - name: Verify version output
+        shell: bash
+        run: test -n "${{ steps.coolify.outputs.coolify-version }}"
 
       - name: Verify log-in
         run: coolify context verify
@@ -45,7 +95,16 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run package
 
       - name: Install coolify
         uses: ./
@@ -65,7 +124,16 @@ jobs:
   test_custom_version_windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run package
 
       - name: Install coolify
         uses: ./

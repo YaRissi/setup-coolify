@@ -43,6 +43,11 @@ To install the latest version of `coolify` and use it in GitHub Actions workflow
 - `token` - (**Required**) A Coolify API token ([Authorization](https://coolify.io/docs/api-reference/authorization)).
 - `url` - (Optional) The URL of your Coolify instance. Default: `https://app.coolify.io`
 - `version` - (Optional) The version of `coolify` to install. If excluded, the latest release will be used.
+- `github-token` - (Optional) GitHub token used to look up coolify releases. Default: `${{ github.token }}`
+
+### Outputs
+
+- `coolify-version` - The version of `coolify` that was installed.
 
 ## Credits
 
