@@ -1,17 +1,19 @@
 {
   "name": "setup-coolify",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "GitHub Action for Coolify CLI",
   "main": "main.js",
   "dependencies": {
-    "@actions/core": "^1.9.1",
-    "@actions/exec": "^1.0.4",
-    "@actions/tool-cache": "^1.5.5",
-    "@octokit/rest": "^21.0.2"
+    "@actions/core": "^3.0.1",
+    "@actions/exec": "^3.0.0",
+    "@actions/tool-cache": "^4.0.0",
+    "@octokit/rest": "^22.0.1"
   },
   "devDependencies": {
-    "@vercel/ncc": "^0.36.1",
-    "eslint": "^9.15.0"
+    "@eslint/js": "^10.0.1",
+    "@vercel/ncc": "^0.45.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
   },
   "scripts": {
     "lint": "eslint main.js",
@@ -34,5 +36,6 @@
   "bugs": {
     "url": "https://github.com/YaRissi/setup-coolify/issues"
   },
-  "homepage": "https://github.com/YaRissi/setup-coolify#readme"
+  "homepage": "https://github.com/YaRissi/setup-coolify#readme",
+  "type": "module"
 }

@@ -14,6 +14,12 @@ inputs:
   url:
     description: "Coolify Instance URL"
     default: "https://app.coolify.io"
+  github-token:
+    description: "GitHub token used to look up coolify releases"
+    default: ${{ github.token }}
+outputs:
+  coolify-version:
+    description: "Version of coolify that was installed"
 runs:
-  using: "node20"
+  using: "node24"
   main: "dist/index.js"

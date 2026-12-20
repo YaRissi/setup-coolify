@@ -1,12 +1,11 @@
-const core = require('@actions/core');
-const exec = require('@actions/exec');
-const tc = require('@actions/tool-cache');
-const { Octokit } = require("@octokit/rest");
+import * as core from '@actions/core';
+import * as exec from '@actions/exec';
+import * as tc from '@actions/tool-cache';
+import { Octokit } from '@octokit/rest';
 
 const baseDownloadURL = "https://github.com/coollabsio/coolify-cli/releases/download";
 const fallbackURL = "https://app.coolify.io";
-const fallbackVersion = "1.5.0";
-const octokit = new Octokit();
+let octokit;
 
 async function getRecentReleases(count = 5) {
     try {
@@ -15,10 +14,9 @@ async function getRecentReleases(count = 5) {
             repo: 'coolify-cli',
             per_page: count
         });
-        return response.data.map(release => release.tag_name);
+        return response.data.map(release => release.tag_name.replace(/^v/, ''));
     } catch (error) {
-        core.warning(`Failed to fetch recent releases: ${error.message}`);
-        return [fallbackVersion];
+        throw new Error(`Failed to fetch recent releases: ${error.message}`, { cause: error });
     }
 }
 
@@ -70,22 +68,11 @@ async function downloadCoolify(version, type, architecture) {
         }
     } catch (error) {
         core.warning(`Failed to download coolify v${version}: ${error.message}`);
-        throw new Error(`Download failed for version ${version}: ${error.message}`);
+        throw new Error(`Download failed for version ${version}: ${error.message}`, { cause: error });
     }
 }
 
-async function downloadCoolifyWithFallback(requestedVersion, type, architecture) {
-    // If a specific version was requested, try it first
-    if (requestedVersion !== 'latest') {
-        try {
-            core.info(`Attempting to download coolify v${requestedVersion}`);
-            return await downloadCoolify(requestedVersion, type, architecture);
-        } catch (error) {
-            core.warning(`Failed to download requested version v${requestedVersion}: ${error.message}`);
-        }
-    }
-
-    // Get recent releases and try them in order
+async function downloadCoolifyWithFallback(type, architecture) {
     const recentReleases = await getRecentReleases(5);
 
     for (const version of recentReleases) {
@@ -106,30 +93,18 @@ async function downloadCoolifyWithFallback(requestedVersion, type, architecture)
 
 async function run() {
     try {
+        octokit = new Octokit({ auth: core.getInput('github-token'), userAgent: 'setup-coolify' });
         var version = core.getInput('version');
-        var requestedVersion = version;
 
         if ((!version) || (version.toLowerCase() === 'latest')) {
             version = await octokit.repos.getLatestRelease({
                 owner: 'coollabsio',
                 repo: 'coolify-cli'
-            }).then(result => {
-                return result.data.tag_name;
-            }).catch(error => {
-                // GitHub rate-limits are by IP address and runners can share IPs.
-                // This mostly effects macOS where the pool of runners seems limited.
-                // Fallback to a known version if API access is rate limited.
-                core.warning(`${error.message}
-
-Failed to retrieve latest version; falling back to: ${fallbackVersion}`);
-                return fallbackVersion;
-            });
-            requestedVersion = 'latest';
+            }).then(result => result.data.tag_name);
         }
         if (version && version.charAt(0) === 'v') {
             version = version.substring(1);
         }
-        requestedVersion = version;
 
         var path = tc.find("coolify", version);
         var actualVersion = version;
@@ -143,13 +118,14 @@ Failed to retrieve latest version; falling back to: ${fallbackVersion}`);
             } catch (error) {
                 // If the download fails (e.g., missing artifacts), try fallback versions
                 core.warning(`Failed to download coolify v${version}: ${error.message}`);
-                const result = await downloadCoolifyWithFallback(requestedVersion, process.platform, process.arch);
+                const result = await downloadCoolifyWithFallback(process.platform, process.arch);
                 path = await tc.cacheDir(result.installPath, 'coolify', result.version);
                 actualVersion = result.version;
             }
         }
 
         core.addPath(path);
+        core.setOutput('coolify-version', actualVersion);
         core.info(`>>> coolify version v${actualVersion} installed to ${path}`);
 
         var token = core.getInput('token', { required: true });
